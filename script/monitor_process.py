@@ -47,10 +47,14 @@ def processes() -> list[psutil.Process]:
     this_process_pid = os.getpid()
 
     for process in psutil.process_iter(["name", "pid", "status", "username"]):
-        if (
-            process.info["username"] == getpass.getuser()
-            and process.info["pid"] != this_process_pid
-        ):
+        username = process.info["username"]
+
+        if sys.platform == "win32" and username is not None:
+            # On Windows, username is formatted as HOSTNAME\USERNAME
+            assert "\\" in username, username
+            _, username = username.split("\\")
+
+        if username == getpass.getuser() and process.info["pid"] != this_process_pid:
             processes.append(process)
 
     return processes
