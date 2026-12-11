@@ -250,8 +250,14 @@ function configure_builds() {
     # NOTE: Comment out hpx_branch to use a released version
 
     hpx_repository_url="https://github.com/TheHPXProject/hpx.git"
+    # hpx_version="2.0.0"
+
     # hpx_branch="master"
-    hpx_version="2.0.0"
+    # hpx_version="2.1.0"
+
+    # Either use the HEAD commit of a branch, or a specific tagged commit
+    # hpx_branch="master"
+    hpx_tag="5a4fbe65265429d59b934047f631f5bdf718dfcf" # master/HEAD @ 20261209
 
     # hpx_version="1.11.0"
     # hpx_version="2.0.0-rc1"
@@ -278,9 +284,16 @@ function configure_builds() {
     # hpx_branch="fix-install-python-tools"
     # hpx_version="2.0.0"
 
-    hpx_source_directory="$tmp_prefix/hpx-${hpx_version}"
+    hpx_source_directory="$tmp_prefix/hpx-${hpx_tag}"
     hpx_build_directory="$hpx_source_directory/build"
-    hpx_install_prefix="$install_prefix/hpx"
+
+    if [ -z ${hpx_branch+x} ]; then
+        hpx_install_prefix="$install_prefix/hpx-${hpx_tag}"
+    else
+        hpx_install_prefix="$install_prefix/hpx-${hpx_branch}"
+    fi
+
+    # hpx_install_prefix_link="$install_prefix/hpx"
 
     mdspan_install_prefix="$install_prefix/mdspan"
     lue_source_directory="$LUE"
@@ -341,10 +354,12 @@ function configure_builds() {
         print_message "cmake_args_hpx" "$cmake_args_hpx"
         print_message "hpx_repository_url" "$hpx_repository_url"
         print_message "hpx_branch" "${hpx_branch:-none: using tagged release}"
-        print_message "hpx_version" "$hpx_version"
+        print_message "hpx_tag" "${hpx_tag:-none: using tagged commit}"
+        # print_message "hpx_version" "$hpx_version"
         print_message "hpx_source_directory" "$hpx_source_directory"
         print_message "hpx_build_directory" "$hpx_build_directory"
         print_message "hpx_install_prefix" "$hpx_install_prefix"
+        # print_message "hpx_install_prefix_link" "$hpx_install_prefix_link"
         print_message "hpx preset" "$hpx_preset"
     fi
 
@@ -415,9 +430,14 @@ function install_conan_packages() {
         --output-folder="$output_directory"
 }
 
+# function install_hpx_link() {
+#     ln --force --symbolic "$hpx_install_prefix" "$hpx_install_prefix_link"
+# }
+
 function install_hpx() {
     if [ -d "$hpx_install_prefix" ]; then
         echo "→ Not installing HPX because it already exists: $hpx_install_prefix"
+        # install_hpx_link
         return
     fi
 
@@ -425,23 +445,29 @@ function install_hpx() {
         rm -fr "$hpx_source_directory"
     fi
 
-    # TODO: Pick tar file from: /p/project1/paj2600/User_EB_files and use that version
-
     if [ -z ${hpx_branch+x} ]; then
-        # Use a released version
-        echo "Using a released version of HPX: version $hpx_version"
-        hpx_repository_zip="$repository_zip_prefix/v${hpx_version}.tar.gz"
-
-        if [ ! -f "$hpx_repository_zip" ]; then
-            curl --location --remote-name --output-dir "$repository_zip_prefix" https://github.com/TheHPXProject/hpx/archive/refs/tags/v${hpx_version}.tar.gz
-        fi
-
-        tar -zx --directory="$(dirname "$hpx_source_directory")" --file "$hpx_repository_zip"
+        echo "Using tagged commit: $hpx_tag"
+        git clone --depth 1 --revision "$hpx_tag" $hpx_repository_url "$hpx_source_directory"
     else
-        # Use an unreleased version
-        echo "Using an unreleased version of HPX: branch $hpx_branch"
+        echo "Using HEAD commit of branch $hpx_branch"
         git clone --depth 1 --branch "$hpx_branch" $hpx_repository_url "$hpx_source_directory"
     fi
+
+    # if [ -z ${hpx_branch+x} ]; then
+    #     # Use a released version
+    #     # echo "Using a released version of HPX: version $hpx_version"
+    #     hpx_repository_zip="$repository_zip_prefix/v${hpx_version}.tar.gz"
+    #
+    #     if [ ! -f "$hpx_repository_zip" ]; then
+    #         curl --location --remote-name --output-dir "$repository_zip_prefix" https://github.com/TheHPXProject/hpx/archive/refs/tags/v${hpx_version}.tar.gz
+    #     fi
+    #
+    #     tar -zx --directory="$(dirname "$hpx_source_directory")" --file "$hpx_repository_zip"
+    # else
+    #     # Use an unreleased version
+    #     echo "Using an unreleased version of HPX: branch $hpx_branch"
+    #     git clone --depth 1 --branch "$hpx_branch" $hpx_repository_url "$hpx_source_directory"
+    # fi
 
     mkdir "$hpx_build_directory"
 
@@ -469,10 +495,11 @@ function install_hpx() {
         exit 1
     fi
 
-    cmake --build $hpx_build_directory --parallel $nr_jobs --target all
-    cmake --install $hpx_build_directory --prefix $hpx_install_prefix --strip
+    cmake --build "$hpx_build_directory" --parallel "$nr_jobs" --target all
+    cmake --install "$hpx_build_directory" --prefix "$hpx_install_prefix" --strip
+    # install_hpx_link
 
-    rm -fr $hpx_source_directory
+    rm -fr "$hpx_source_directory"
 }
 
 function install_mdspan() {
