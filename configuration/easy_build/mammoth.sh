@@ -29,6 +29,7 @@ module load \
     nodejs \
     PAPI \
     Python \
+    pybind11 \
     hwloc \
     matplotlib \
     mold \
